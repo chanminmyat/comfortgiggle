@@ -6,17 +6,13 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { getCart, removeFromCart, updateCartItemQuantity, getCartTotal, CartItem } from '@/lib/cart';
 import { ShoppingBag, Trash2, Plus, Minus, ArrowRight, ArrowLeft } from 'lucide-react';
+import { useCurrency } from '@/lib/currency';
 
 const SHIPPING_FEE = 30;
 const FREE_SHIPPING_THRESHOLD = 50;
 
-function formatPrice(value: number | string) {
-  const amount = typeof value === 'number' ? value : parseFloat(value);
-  if (Number.isNaN(amount)) return String(value);
-  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
 export default function CartPage() {
+  const { formatPrice } = useCurrency();
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartTotal, setCartTotal] = useState(0);
 

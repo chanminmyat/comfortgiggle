@@ -22,6 +22,7 @@ const nextConfig = {
   // Published URLs listed in the Nov 18, 2026 policy documents -> existing routes
   async redirects() {
     return [
+      { source: '/payment-policy', destination: '/clear-pricing-policy', permanent: true },
       { source: '/terms-conditions', destination: '/terms-and-conditions', permanent: false },
       { source: '/shipping-delivery', destination: '/shipping-policy', permanent: false },
       { source: '/returns-exchanges', destination: '/refund-return-policy', permanent: false },

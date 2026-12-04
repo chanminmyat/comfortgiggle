@@ -10,6 +10,7 @@ import { SAMPLE_PRODUCTS, MOODS } from '@/lib/sample-products';
 import { addToCart } from '@/lib/cart';
 import { Search, SlidersHorizontal, X, Wand2, Leaf } from 'lucide-react';
 import { toast } from 'sonner';
+import { useCurrency } from '@/lib/currency';
 
 type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'name-asc';
 
@@ -20,18 +21,13 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'name-asc', label: 'Name: A to Z' },
 ];
 
-function formatPrice(value: string) {
-  const amount = parseFloat(value);
-  if (Number.isNaN(amount)) return value;
-  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
 const isCustomProduct = (product: WooCommerceProduct) =>
   product.slug === 'comfort-giggle-custom-candle' ||
   product.tags?.some((tag) => tag.slug === 'custom');
 
 function SeoProductCatalog() {
   const products = SAMPLE_PRODUCTS.slice(0, 18);
+  const { formatPrice } = useCurrency();
 
   return (
     <main className="flex-1 bg-soot font-sans text-bone">
@@ -80,6 +76,7 @@ function SeoProductCatalog() {
 function ShopContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { formatPrice } = useCurrency();
 
   const [allProducts, setAllProducts] = useState<WooCommerceProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -364,7 +361,7 @@ function ShopContent() {
               ) : (
                 <div className="grid grid-cols-2 gap-5 lg:grid-cols-3 lg:gap-6">
                   {filtered.map((product) => (
-                    <article key={product.id} className="group flex flex-col">
+                    <article key={product.id} className="group flex h-full flex-col">
                       <Link
                         href={`/products/${product.slug}`}
                         className="relative block aspect-square overflow-hidden bg-charcoal-dark"
@@ -385,15 +382,13 @@ function ShopContent() {
                         )}
                       </Link>
                       <div className="mt-4 flex flex-1 flex-col text-center">
-                        <h2 className="font-display text-xl uppercase tracking-wide text-bone">
+                        <h2 className="min-h-14 font-display text-xl uppercase tracking-wide text-bone">
                           <Link href={`/products/${product.slug}`} className="transition-colors hover:text-ember">
                             {product.name}
                           </Link>
                         </h2>
-                        {product.short_description && (
-                          <p className="mt-1 line-clamp-1 text-xs text-bone/55">{product.short_description}</p>
-                        )}
-                        <p className="mt-1 text-sm font-semibold text-ember">{formatPrice(product.price)}</p>
+                        <p className="mt-1 line-clamp-2 min-h-9 text-xs text-bone/55">{product.short_description || '\u00a0'}</p>
+                        <p className="mt-auto pt-2 text-sm font-semibold text-ember">{formatPrice(product.price)}</p>
                         <button
                           type="button"
                           onClick={(e) => handlePrimaryAction(product, e)}

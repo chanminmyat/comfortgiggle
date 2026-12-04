@@ -10,12 +10,7 @@ import { SAMPLE_PRODUCTS } from '@/lib/sample-products';
 import { addToCart } from '@/lib/cart';
 import { ShoppingBag, ArrowLeft, Leaf, Truck, ShieldCheck, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-
-function formatPrice(value: string) {
-  const amount = parseFloat(value);
-  if (Number.isNaN(amount)) return value;
-  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import { useCurrency } from '@/lib/currency';
 
 // Scent choices for the custom candle, derived from the catalog so they stay in sync.
 const CUSTOM_SCENTS = [
@@ -144,6 +139,7 @@ function CandlePreview({
 }
 
 export default function ProductDetailPage() {
+  const { formatPrice } = useCurrency();
   const params = useParams();
   const slug = params.slug as string;
 

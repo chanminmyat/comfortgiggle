@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 declare global {
   interface Window {
     Dashboard?: {
-      mount: (target: string | HTMLElement, options: any) => Promise<{ destroy?: () => void; refresh?: (nextAmount?: number) => Promise<any> }>;
+      mount: (target: string | HTMLElement, options: any) => Promise<{ destroy?: () => void; refresh?: (options: { currency: string; amount: number }) => Promise<any> }>;
       unmount: (target: string | HTMLElement) => void;
     };
   }
@@ -20,14 +20,26 @@ declare global {
 
 const SHIPPING_FEE = 30;
 const FREE_SHIPPING_THRESHOLD = 50;
+type Currency = 'USD' | 'EUR' | 'GBP' | 'AUD';
+const SHIPPING_COUNTRIES: Array<{ name: string; currency: Currency }> = [
+  { name: 'United States', currency: 'USD' },
+  { name: 'Canada', currency: 'USD' },
+  { name: 'Australia', currency: 'AUD' },
+  { name: 'United Kingdom', currency: 'GBP' },
+  ...['Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Estonia', 'Finland', 'France', 'Germany', 'Greece', 'Ireland', 'Italy', 'Latvia', 'Lithuania', 'Luxembourg', 'Malta', 'Netherlands', 'Portugal', 'Slovakia', 'Slovenia', 'Spain'].map((name) => ({ name, currency: 'EUR' as const })),
+];
+const REGIONS: Record<string, string[]> = {
+  'United States': ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming', 'District of Columbia'],
+  Australia: ['Australian Capital Territory', 'New South Wales', 'Northern Territory', 'Queensland', 'South Australia', 'Tasmania', 'Victoria', 'Western Australia'],
+};
 const PORTAL_BASE_URL = process.env.NEXT_PUBLIC_PORTAL_BASE_URL || '';
 const WIDGET_ROOT_ID = 'dashboard-widget-root';
 const SDK_SCRIPT_ID = 'dashboard-sdk-script';
 
-function formatPrice(value: number | string) {
+function formatPrice(value: number | string, currency: Currency = 'USD') {
   const amount = typeof value === 'number' ? value : parseFloat(value);
   if (Number.isNaN(amount)) return String(value);
-  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
 }
 
 const fieldClass =
@@ -74,12 +86,16 @@ export default function CheckoutPage() {
   const [sdkReady, setSdkReady] = useState(false);
   const [widgetError, setWidgetError] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
+  const [billingData, setBillingData] = useState({ firstName: '', lastName: '', address: '', address2: '', city: '', state: '', zipCode: '', country: 'United States' });
+  const [rates, setRates] = useState<Partial<Record<Currency, number>>>({});
+  const [ratesDate, setRatesDate] = useState('');
+  const [activeCurrency, setActiveCurrency] = useState<Currency>('USD');
   const [merchantOrderId, setMerchantOrderId] = useState('');
-  const widgetHandleRef = useRef<{ destroy?: () => void; refresh?: (nextAmount?: number) => Promise<any> } | null>(null);
+  const widgetHandleRef = useRef<{ destroy?: () => void; refresh?: (options: { currency: string; amount: number }) => Promise<any> } | null>(null);
 
   const qualifiesForFreeShipping = cartTotal >= FREE_SHIPPING_THRESHOLD;
   const shippingCost = qualifiesForFreeShipping ? 0 : SHIPPING_FEE;
-  const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - cartTotal);
   const orderTotal = cartTotal + shippingCost;
 
   const [formData, setFormData] = useState({
@@ -88,31 +104,77 @@ export default function CheckoutPage() {
     email: '',
     phone: '',
     address: '',
+    address2: '',
     city: '',
     state: '',
     zipCode: '',
-    country: 'US',
+    country: 'United States',
   });
 
   const hasSdkConfig = !!PORTAL_BASE_URL;
+  const rate = activeCurrency === 'USD' ? 1 : rates[activeCurrency] || 1;
+  const displayTotal = Math.round(orderTotal * rate * 100) / 100;
+  const displayCartTotal = Math.round(cartTotal * rate * 100) / 100;
+  const displayFreeShippingThreshold = Math.round(FREE_SHIPPING_THRESHOLD * rate * 100) / 100;
+  const displayAmountToFreeShipping = Math.max(0, displayFreeShippingThreshold - displayCartTotal);
+  const formatSelectedPrice = (value: number) => formatPrice(Math.round(value * rate * 100) / 100, activeCurrency);
   const formDataRef = useRef(formData);
+  const ratesRef = useRef(rates);
+  const currencyRef = useRef<Currency>(activeCurrency);
+  const billingDataRef = useRef(billingData);
+  const billingSameAsShippingRef = useRef(billingSameAsShipping);
   const acceptedTermsRef = useRef(acceptedTerms);
   const cartItemsLengthRef = useRef(cartItems.length);
   const cartItemsRef = useRef<CartItem[]>(cartItems);
   const merchantOrderIdRef = useRef(merchantOrderId);
-  const totalsRef = useRef({ cartTotal, orderTotal, shippingCost });
+  const totalsRef = useRef({ cartTotal, orderTotal, shippingCost, currency: activeCurrency, rate });
 
   useEffect(() => {
     formDataRef.current = formData;
+    ratesRef.current = rates;
+    currencyRef.current = activeCurrency;
+    billingDataRef.current = billingData;
+    billingSameAsShippingRef.current = billingSameAsShipping;
     acceptedTermsRef.current = acceptedTerms;
     cartItemsLengthRef.current = cartItems.length;
     cartItemsRef.current = cartItems;
     merchantOrderIdRef.current = merchantOrderId;
-    totalsRef.current = { cartTotal, orderTotal, shippingCost };
-  }, [acceptedTerms, cartItems, cartItems.length, cartTotal, formData, merchantOrderId, orderTotal, shippingCost]);
+    totalsRef.current = { cartTotal, orderTotal, shippingCost, currency: activeCurrency, rate };
+  }, [acceptedTerms, activeCurrency, billingData, billingSameAsShipping, cartItems, cartItems.length, cartTotal, formData, merchantOrderId, orderTotal, rate, rates, shippingCost]);
+
+  useEffect(() => {
+    const savedCurrency = window.localStorage.getItem('comfortgiggles-currency') as Currency | null;
+    if (savedCurrency && ['USD', 'AUD', 'GBP', 'EUR'].includes(savedCurrency)) setActiveCurrency(savedCurrency);
+    const handleCurrencyUpdate = (event: Event) => {
+      const nextCurrency = (event as CustomEvent<Currency>).detail;
+      if (['USD', 'AUD', 'GBP', 'EUR'].includes(nextCurrency)) setActiveCurrency(nextCurrency);
+    };
+    window.addEventListener('comfortgigglesCurrencyChanged', handleCurrencyUpdate);
+    return () => window.removeEventListener('comfortgigglesCurrencyChanged', handleCurrencyUpdate);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/currency-rates')
+      .then((response) => {
+        if (!response.ok) throw new Error('Currency rates unavailable');
+        return response.json();
+      })
+      .then((data: { rates?: Partial<Record<Currency, number>>; date?: string }) => {
+        if (active) {
+          setRates(data.rates || {});
+          setRatesDate(data.date || '');
+        }
+      })
+      .catch(() => { if (active) setWidgetError('Currency rates are temporarily unavailable. Please try again later.'); });
+    return () => { active = false; };
+  }, []);
 
   const validateCheckoutForm = useCallback(() => {
     const latestFormData = formDataRef.current;
+    if (currencyRef.current !== 'USD' && !ratesRef.current[currencyRef.current]) {
+      throw new Error('The selected currency rate is unavailable. Please try again before paying.');
+    }
     const requiredFields: Array<keyof typeof formData> = [
       'firstName',
       'lastName',
@@ -120,7 +182,6 @@ export default function CheckoutPage() {
       'phone',
       'address',
       'city',
-      'state',
       'zipCode',
       'country',
     ];
@@ -128,6 +189,13 @@ export default function CheckoutPage() {
     for (const field of requiredFields) {
       if (!String(latestFormData[field] || '').trim()) {
         throw new Error('Please complete all required billing fields before continuing.');
+      }
+    }
+
+    if (!billingSameAsShippingRef.current) {
+      const billing = billingDataRef.current;
+      if (!billing.firstName.trim() || !billing.lastName.trim() || !billing.address.trim() || !billing.city.trim() || !billing.zipCode.trim() || !billing.country.trim()) {
+        throw new Error('Please complete your billing address before continuing.');
       }
     }
 
@@ -152,33 +220,39 @@ export default function CheckoutPage() {
         setMerchantOrderId(orderId);
       }
 
-      const redirectUrl = `${window.location.origin}/thank-you?order=${encodeURIComponent(orderId)}&method=${encodeURIComponent(selectedMethod || 'unknown')}&amount=${encodeURIComponent(totals.orderTotal.toFixed(2))}`;
+      const convertedTotal = Math.round(totals.orderTotal * totals.rate * 100) / 100;
+      const redirectUrl = `${window.location.origin}/thank-you?order=${encodeURIComponent(orderId)}&method=${encodeURIComponent(selectedMethod || 'unknown')}&amount=${encodeURIComponent(convertedTotal.toFixed(2))}&currency=${encodeURIComponent(totals.currency)}`;
 
       return {
         orderId,
         merchantOrderId: orderId,
         visualOrderId: orderId,
-        subtotal: totals.cartTotal,
-        totalAmount: totals.orderTotal,
-        shippingAmount: totals.shippingCost,
-        currency: 'USD',
+        subtotal: Math.round(totals.cartTotal * totals.rate * 100) / 100,
+        totalAmount: convertedTotal,
+        shippingAmount: Math.round(totals.shippingCost * totals.rate * 100) / 100,
+        currency: totals.currency,
         redirectUrl,
         billingDetails: {
-          firstName: latestFormData.firstName.trim(),
-          lastName: latestFormData.lastName.trim(),
+          firstName: (billingSameAsShippingRef.current ? latestFormData.firstName : billingDataRef.current.firstName).trim(),
+          lastName: (billingSameAsShippingRef.current ? latestFormData.lastName : billingDataRef.current.lastName).trim(),
           email: latestFormData.email.trim(),
           phone: latestFormData.phone.trim(),
-          address1: latestFormData.address.trim(),
-          address2: '',
-          city: latestFormData.city.trim(),
-          state: latestFormData.state.trim(),
-          postcode: latestFormData.zipCode.trim(),
-          country: latestFormData.country.trim() || 'US',
+          address1: (billingSameAsShippingRef.current ? latestFormData.address : billingDataRef.current.address).trim(),
+          address2: (billingSameAsShippingRef.current ? latestFormData.address2 : billingDataRef.current.address2).trim(),
+          city: (billingSameAsShippingRef.current ? latestFormData.city : billingDataRef.current.city).trim(),
+          state: (billingSameAsShippingRef.current ? latestFormData.state : billingDataRef.current.state).trim(),
+          postcode: (billingSameAsShippingRef.current ? latestFormData.zipCode : billingDataRef.current.zipCode).trim(),
+          country: (billingSameAsShippingRef.current ? latestFormData.country : billingDataRef.current.country).trim(),
+        },
+        shippingDetails: {
+          firstName: latestFormData.firstName.trim(), lastName: latestFormData.lastName.trim(),
+          address1: latestFormData.address.trim(), address2: latestFormData.address2.trim(), city: latestFormData.city.trim(),
+          state: latestFormData.state.trim(), postcode: latestFormData.zipCode.trim(), country: latestFormData.country.trim(),
         },
         items: cartItemsRef.current.map((item) => ({
           name: item.product.name,
           quantity: item.quantity,
-          price: Number(item.product.price || 0),
+          price: Math.round(Number(item.product.price || 0) * totals.rate * 100) / 100,
         })),
       };
     },
@@ -248,10 +322,10 @@ export default function CheckoutPage() {
         }
 
         const handle = await dashboard.mount(`#${WIDGET_ROOT_ID}`, {
-          configUrl: '/api/payment/config',
+          configUrl: `/api/payment/config?currency=${activeCurrency}&amount=${displayTotal}`,
           sessionUrl: '/api/payment/session',
           baseUrl: PORTAL_BASE_URL,
-          amount: orderTotal,
+          amount: displayTotal,
           getCheckoutData: (selectedMethod: string) => buildCheckoutData(selectedMethod),
           onSuccess: () => {
             clearCart();
@@ -290,10 +364,28 @@ export default function CheckoutPage() {
       }
       widgetHandleRef.current = null;
     };
-  }, [sdkReady, cartItems.length, orderTotal, buildCheckoutData]);
+  }, [sdkReady, cartItems.length, buildCheckoutData]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    const refresh = widgetHandleRef.current?.refresh;
+    if (refresh) {
+      void refresh({ currency: activeCurrency, amount: displayTotal }).catch((error: any) => {
+        console.error('Payment widget refresh failed', error);
+        setWidgetError('Unable to update payment options. Please reload checkout.');
+      });
+    }
+  }, [activeCurrency, displayTotal]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData((current) => ({ ...current, [e.target.name]: e.target.value }));
+  };
+
+  const handleCountryChange = (country: string) => {
+    setFormData((current) => ({ ...current, country, state: '' }));
+    const nextCurrency = SHIPPING_COUNTRIES.find((entry) => entry.name === country)?.currency || 'USD';
+    setActiveCurrency(nextCurrency);
+    window.localStorage.setItem('comfortgiggles-currency', nextCurrency);
+    window.dispatchEvent(new CustomEvent('comfortgigglesCurrencyChanged', { detail: nextCurrency }));
   };
 
   if (cartItems.length === 0) {
@@ -320,7 +412,7 @@ export default function CheckoutPage() {
             <div className="lg:col-span-2">
               <div className="space-y-6">
                 <div className="border border-bone/15 bg-charcoal-dark p-6">
-                  <h2 className="font-display text-2xl text-bone">Billing Information</h2>
+                  <h2 className="font-display text-2xl text-bone">Shipping Address</h2>
                   <div className="mt-5 space-y-4">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       <div>
@@ -333,6 +425,42 @@ export default function CheckoutPage() {
                       </div>
                     </div>
                     <div>
+                      <label htmlFor="address" className={labelClass}>Street Address *</label>
+                      <input id="address" name="address" required value={formData.address} onChange={handleInputChange} className={fieldClass} />
+                    </div>
+                    <div>
+                      <label htmlFor="address2" className={labelClass}>Apartment, Suite, Etc.</label>
+                      <input id="address2" name="address2" value={formData.address2} onChange={handleInputChange} className={fieldClass} />
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div>
+                        <label htmlFor="country" className={labelClass}>Country / Region *</label>
+                      <select id="country" name="country" required value={formData.country} onChange={(e) => handleCountryChange(e.target.value)} className={`${fieldClass} h-[42px]`}>
+                          {SHIPPING_COUNTRIES.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="city" className={labelClass}>Town / City *</label>
+                        <input id="city" name="city" required value={formData.city} onChange={handleInputChange} className={fieldClass} />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div>
+                        <label htmlFor="state" className={labelClass}>{formData.country === 'United States' ? 'State' : formData.country === 'Australia' ? 'State / Territory' : 'Province / Region'}</label>
+                        {REGIONS[formData.country] ? (
+                          <select id="state" name="state" value={formData.state} onChange={handleInputChange} className={`${fieldClass} h-[42px]`}>
+                            <option value="">Select {formData.country === 'United States' ? 'State' : 'State / Territory'}</option>
+                            {REGIONS[formData.country].map((region) => <option key={region} value={region}>{region}</option>)}
+                          </select>
+                        ) : <input id="state" name="state" value={formData.state} onChange={handleInputChange} className={fieldClass} />}
+                      </div>
+                      <div>
+                        <label htmlFor="zipCode" className={labelClass}>{formData.country === 'United States' ? 'ZIP Code' : formData.country === 'United Kingdom' || formData.country === 'Australia' ? 'Postcode' : 'Postal Code'} *</label>
+                        <input id="zipCode" name="zipCode" required value={formData.zipCode} onChange={handleInputChange} className={fieldClass} />
+                      </div>
+                    </div>
+                    <h3 className="pt-2 font-display text-xl text-bone">Contact Details</h3>
+                    <div>
                       <label htmlFor="email" className={labelClass}>Email *</label>
                       <input id="email" name="email" type="email" required value={formData.email} onChange={handleInputChange} className={fieldClass} />
                     </div>
@@ -340,26 +468,36 @@ export default function CheckoutPage() {
                       <label htmlFor="phone" className={labelClass}>Phone *</label>
                       <input id="phone" name="phone" type="tel" required value={formData.phone} onChange={handleInputChange} className={fieldClass} />
                     </div>
-                    <div>
-                      <label htmlFor="address" className={labelClass}>Address *</label>
-                      <input id="address" name="address" required value={formData.address} onChange={handleInputChange} className={fieldClass} />
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                      <div>
-                        <label htmlFor="city" className={labelClass}>City *</label>
-                        <input id="city" name="city" required value={formData.city} onChange={handleInputChange} className={fieldClass} />
+                    <label className="flex items-center gap-3 border border-bone/15 bg-soot/50 px-4 py-3 text-sm text-bone/80">
+                      <input type="checkbox" checked={billingSameAsShipping} onChange={(e) => setBillingSameAsShipping(e.target.checked)} className="h-4 w-4 accent-ember" />
+                      <span>Billing address is the same as shipping address.</span>
+                    </label>
+                  </div>
+                </div>
+
+                {!billingSameAsShipping ? (
+                  <div className="border border-bone/15 bg-charcoal-dark p-6">
+                    <h2 className="font-display text-2xl text-bone">Billing Details</h2>
+                    <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {(['firstName', 'lastName', 'address', 'city', 'state', 'zipCode'] as const).map((key) => (
+                        <div key={key}>
+                          <label className={labelClass}>{({ firstName: 'First Name', lastName: 'Last Name', address: 'Street Address', city: 'Town / City', state: 'State / Region', zipCode: 'ZIP / Postal Code' })[key]} *</label>
+                          <input required value={billingData[key]} onChange={(e) => setBillingData((current) => ({ ...current, [key]: e.target.value }))} className={fieldClass} />
+                        </div>
+                      ))}
+                      <div className="md:col-span-2">
+                        <label htmlFor="billingAddress2" className={labelClass}>Apartment, Suite, Etc.</label>
+                        <input id="billingAddress2" value={billingData.address2} onChange={(e) => setBillingData((current) => ({ ...current, address2: e.target.value }))} className={fieldClass} />
                       </div>
-                      <div>
-                        <label htmlFor="state" className={labelClass}>State *</label>
-                        <input id="state" name="state" required value={formData.state} onChange={handleInputChange} className={fieldClass} />
-                      </div>
-                      <div>
-                        <label htmlFor="zipCode" className={labelClass}>ZIP Code *</label>
-                        <input id="zipCode" name="zipCode" required value={formData.zipCode} onChange={handleInputChange} className={fieldClass} />
+                      <div className="md:col-span-2">
+                        <label htmlFor="billingCountry" className={labelClass}>Country / Region *</label>
+                        <select id="billingCountry" required value={billingData.country} onChange={(e) => setBillingData((current) => ({ ...current, country: e.target.value }))} className={`${fieldClass} h-[42px]`}>
+                          {SHIPPING_COUNTRIES.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
+                        </select>
                       </div>
                     </div>
                   </div>
-                </div>
+                ) : null}
 
                 <div className="border border-bone/15 bg-charcoal-dark p-6">
                   <h2 className="flex items-center gap-2 font-display text-2xl text-bone">
@@ -459,7 +597,7 @@ export default function CheckoutPage() {
                           {variation && <p className="mt-0.5 text-xs text-bone/60">{variation}</p>}
                         </div>
                         <p className="flex-none font-medium text-bone">
-                          {formatPrice(parseFloat(item.product.price) * item.quantity)}
+                          {formatSelectedPrice(parseFloat(item.product.price) * item.quantity)}
                         </p>
                       </li>
                     );
@@ -471,14 +609,14 @@ export default function CheckoutPage() {
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between text-bone/70">
                     <span>Subtotal</span>
-                    <span className="font-medium text-bone">{formatPrice(cartTotal)}</span>
+                    <span className="font-medium text-bone">{formatSelectedPrice(cartTotal)}</span>
                   </div>
                   <div className="flex justify-between text-bone/70">
                     <span>Shipping</span>
                     {qualifiesForFreeShipping ? (
                       <span className="font-medium text-ember">FREE</span>
                     ) : (
-                      <span className="font-medium text-bone">{formatPrice(shippingCost)}</span>
+                      <span className="font-medium text-bone">{formatSelectedPrice(shippingCost)}</span>
                     )}
                   </div>
                 </div>
@@ -489,7 +627,7 @@ export default function CheckoutPage() {
                   </p>
                 ) : (
                   <p className="mt-3 border border-bone/15 px-3 py-2 text-xs leading-5 text-bone/70">
-                    Add <span className="font-semibold text-bone">{formatPrice(amountToFreeShipping)}</span> more to qualify for free delivery.
+                    Add <span className="font-semibold text-bone">{formatPrice(displayAmountToFreeShipping, activeCurrency)}</span> more to qualify for free delivery.
                   </p>
                 )}
 
@@ -497,8 +635,9 @@ export default function CheckoutPage() {
 
                 <div className="flex justify-between text-lg">
                   <span className="font-display text-bone">Total</span>
-                  <span className="font-display text-bone">{formatPrice(orderTotal)}</span>
+                  <span className="font-display text-bone">{formatPrice(displayTotal, activeCurrency)}</span>
                 </div>
+                {activeCurrency !== 'USD' ? <p className="mt-3 text-xs leading-5 text-bone/60">Converted using the ECB reference rate{ratesDate ? ` dated ${ratesDate}` : ''}. Payment will be processed in {activeCurrency}.</p> : null}
               </div>
             </div>
           </div>

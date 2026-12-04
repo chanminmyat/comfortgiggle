@@ -11,5 +11,5 @@ export const COMPANY = {
     "Monday – Saturday, 9:00 AM – 6:00 PM Eastern Time (ET) (Phone & Email); Sunday: Email Support Only",
   billingDescriptor: "COMFORT GIGGLES",
   website: "www.comfortgiggles.com",
-  policyEffectiveDate: "November 18, 2026",
+  policyEffectiveDate: "December 4, 2026",
 } as const;

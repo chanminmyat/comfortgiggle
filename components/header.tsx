@@ -27,13 +27,39 @@ function BrandMark({ className = '' }: { className?: string }) {
 export function Header() {
   const [cartCount, setCartCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [currency, setCurrency] = useState<'USD' | 'AUD' | 'GBP' | 'EUR'>('USD');
+
+  const currencyOptions = [
+    { code: 'USD', flag: '🇺🇸' },
+    { code: 'AUD', flag: '🇦🇺' },
+    { code: 'GBP', flag: '🇬🇧' },
+    { code: 'EUR', flag: '🇪🇺' },
+  ] as const;
 
   useEffect(() => {
+    const savedCurrency = window.localStorage.getItem('comfortgiggles-currency');
+    if (savedCurrency && currencyOptions.some((option) => option.code === savedCurrency)) {
+      setCurrency(savedCurrency as typeof currency);
+    }
+    const handleCurrencyUpdate = (event: Event) => {
+      const nextCurrency = (event as CustomEvent<string>).detail;
+      if (currencyOptions.some((option) => option.code === nextCurrency)) setCurrency(nextCurrency as typeof currency);
+    };
+    window.addEventListener('comfortgigglesCurrencyChanged', handleCurrencyUpdate);
     setCartCount(getCartItemCount());
     const handleCartUpdate = () => setCartCount(getCartItemCount());
     window.addEventListener('cartUpdated', handleCartUpdate);
-    return () => window.removeEventListener('cartUpdated', handleCartUpdate);
+    return () => {
+      window.removeEventListener('cartUpdated', handleCartUpdate);
+      window.removeEventListener('comfortgigglesCurrencyChanged', handleCurrencyUpdate);
+    };
   }, []);
+
+  const handleCurrencyChange = (nextCurrency: typeof currency) => {
+    setCurrency(nextCurrency);
+    window.localStorage.setItem('comfortgiggles-currency', nextCurrency);
+    window.dispatchEvent(new CustomEvent('comfortgigglesCurrencyChanged', { detail: nextCurrency }));
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full">
@@ -86,6 +112,21 @@ export function Header() {
 
             {/* Right: utilities */}
             <div className="flex items-center justify-end gap-2 sm:gap-4">
+              <label className="flex items-center gap-2 text-xs font-semibold text-ink/70" aria-label="Display currency">
+                <span className="hidden lg:inline">Currency</span>
+                <span className="relative inline-flex items-center rounded-full border border-clay/50 bg-white px-3 py-2 shadow-sm">
+                  <span aria-hidden="true" className="mr-2">{currencyOptions.find((option) => option.code === currency)?.flag}</span>
+                  <select
+                    aria-label="Currency"
+                    value={currency}
+                    onChange={(event) => handleCurrencyChange(event.target.value as typeof currency)}
+                    className="cursor-pointer appearance-none bg-transparent pr-5 text-sm font-bold text-ink outline-none"
+                  >
+                    {currencyOptions.map((option) => <option key={option.code} value={option.code}>{option.code}</option>)}
+                  </select>
+                  <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink/60">⌄</span>
+                </span>
+              </label>
               <Link
                 href="/products"
                 aria-label="Search products"
