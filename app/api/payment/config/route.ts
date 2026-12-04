@@ -34,10 +34,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Payment configuration is missing." }, { status: 503 });
     }
 
-    const amount = request.nextUrl.searchParams.get("amount");
+    const amountValues = request.nextUrl.searchParams.getAll("amount");
+    const amount = amountValues[amountValues.length - 1] ?? null;
+    const currencyValues = request.nextUrl.searchParams.getAll("currency");
+    const currency = currencyValues[currencyValues.length - 1]?.toUpperCase();
     const url = new URL(`${baseUrl.replace(/\/$/, "")}/api/checkout/config`);
     if (amount) {
       url.searchParams.set("amount", amount);
+    }
+    if (currency && ["USD", "EUR", "GBP", "AUD"].includes(currency)) {
+      url.searchParams.set("currency", currency);
     }
 
     const response = await fetch(url.toString(), {
