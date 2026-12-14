@@ -1,7 +1,6 @@
 # Privacy Policy
 **Effective date:** December 4, 2026
 **Controller:** Comfort Giggles LLC, 8 The Green, Suite B, Dover, DE 19901, United States · support@comfortgiggles.com · 1-888-554-4521
-**EU representative:** [CONFIRM name/address or exemption basis] · **UK representative:** [CONFIRM] · **Quebec privacy officer:** [CONFIRM or Quebec excluded]
 
 ## 1. Data we collect
 - Order data: name, billing/delivery addresses, email, phone, items (including custom label messages), order/payment references, delivery and returns records. Custom label messages may contain personal text you choose to print — we use it only to produce and deliver your candle.
@@ -20,7 +19,7 @@ We share data with: payment processors and banking partners (to take payment/ref
 We are US-based; your data may be processed in the United States and other countries where our providers operate. For EU/UK transfers we use lawful mechanisms (adequacy where applicable, Standard Contractual Clauses / UK IDTA with providers). Contact us for transfer details.
 
 ## 5. Retention
-Order, tax and payment records: up to 7 years (see Record Retention Policy). Candle batch/safety traceability records: 10 years. Marketing consent records: until withdrawal + suppression record. Custom label artwork: [CONFIRM retention — draft: deleted 12 months after delivery unless re-order consent]. Other data kept only as long as needed for the purposes above.
+Order, tax and payment records: up to 7 years (see Record Retention Policy). Candle batch/safety traceability records: 10 years. Marketing consent records: until withdrawal + suppression record. Custom label artwork: 12 months after delivery, unless you place another order using it. Other data is kept only as long as needed for the purposes above.
 
 ## 6. Your rights
 Depending on where you live you may have rights to access, correct, delete, restrict or object to processing, data portability, and to withdraw consent. **EU/UK (GDPR/UK GDPR):** those rights plus complaint to your supervisory authority / the ICO. **California (CCPA/CPRA) and other US state laws (VA, CO, CT, TX and similar):** know, delete, correct, opt out of sale/sharing (we do not sell), limit sensitive data use, non-discrimination. **Canada (PIPEDA/Quebec Law 25):** access, correction, consent withdrawal, complaint to the OPC/CAI. **Australia (Privacy Act/APPs):** access, correction, complaint to us then the OAIC. Exercise rights via support@comfortgiggles.com — we respond within the period your law requires (generally 30 days / 1 month). We may verify identity proportionately.

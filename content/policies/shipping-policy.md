@@ -8,7 +8,7 @@ Shipping method, cost, delivery estimate and duties/taxes treatment for your ord
 The current checkout destination list includes the United States, Canada, Australia, the United Kingdom, and the EU countries shown in checkout. Canadian orders are charged in USD; CAD is not currently offered. We do not accept orders for destinations not listed there or addresses our carriers cannot serve. Some remote areas may have longer transit or a remote-area surcharge shown at checkout before payment.
 
 ## 2. Processing time
-Standard candles: **3–5 business days** processing (pouring/curing/packing) before dispatch. Custom candles: processing starts after proof approval [CONFIRM proof process]; production **3–5 business days** [CONFIRM], then dispatch. Business days are Monday–Friday excluding US federal holidays. Bank-transfer orders enter processing after payment is received and matched. In extreme heat we may hold dispatch briefly to protect soy wax quality and will email you.
+Standard candles: **3–5 business days** processing (pouring/curing/packing) before dispatch. For custom candles, any proof approval step and estimated production time will be shown with the product or order details. Business days are Monday–Friday excluding US federal holidays. Bank-transfer orders enter processing after payment is received and matched. In extreme heat we may hold dispatch briefly to protect soy wax quality and will email you.
 
 ## 3. Shipping methods, costs and estimates
 Delivery estimates are business days from dispatch (add processing time above for total time from order). Estimates are not guarantees; Section 6 covers delays.

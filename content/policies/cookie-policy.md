@@ -6,9 +6,7 @@
 - **Analytics:** help us understand visits and improve the store. Set only with your consent where consent is required.
 - **Marketing:** measure campaigns and show relevant offers. Set only with your consent.
 
-| Cookie | Provider | Purpose | Duration |
-|---|---|---|---|
-| [CONFIRM from live scan — name each cookie] | Comfort Giggles / [provider] | Essential / Analytics / Marketing | [duration] |
+The specific cookie names, providers and durations depend on the store features active during your visit. Your browser settings show cookies stored on your device. We will update this policy when the store's cookie technologies change.
 
 ## 2. Your choices
 On first visit (and in EU/UK/CA before non-essential cookies are set) our banner offers **Accept all** and **Reject non-essential** with equal prominence, plus granular settings. You can change choices anytime via "Cookie settings" in the footer. We honour Global Privacy Control signals as an opt-out of sale/sharing and targeted advertising where applicable. Blocking essential cookies in your browser may break cart/checkout.
